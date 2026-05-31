@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Заказник — офлайн каталог</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none; /* для удобства на телефоне */
+        }
+        body {
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            margin: 0;
+            padding: 0;
+            padding-bottom: 70px;
+        }
+        /* вкладки */
+        .tabs {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: white;
+            display: flex;
+            border-top: 1px solid #ddd;
+            z-index: 100;
+        }
+        .tab {
+            flex: 1;
+            text-align: center;
+            padding: 10px 0 6px;
+            font-size: 12px;
+            color: #777;
+            cursor: pointer;
+            background: white;
+        }
+        .tab.active {
+            color: #4CAF50;
+            font-weight: bold;
+        }
+        .tab span {
+            display: block;
+            font-size: 24px;
+            margin-bottom: 2px;
+        }
+        /* страницы */
+        .page {
+            display: none;
+            padding: 16px;
+        }
+        .page.active-page {
+            display: block;
+        }
+        /* поисковая строка */
+        .search-bar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+            background: white;
+            padding: 10px;
+            border-radius: 12px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .search-input {
+            flex: 1;
+            padding: 10px 12px;
+            border: 1px solid #ccc;
+            border-radius: 30px;
+            font-size: 16px;
+        }
+        .icon-btn {
+            background: #e7e7e7;
+            border: none;
+            border-radius: 40px;
+            width: 44px;
+            font-size: 24px;
+            cursor: pointer;
+        }
+        /* карточка товара */
+        .card {
+            background: white;
+            border-radius: 16px;
+            margin-bottom: 12px;
+            padding: 12px;
+            display: flex;
+            gap: 12px;
+            cursor: pointer;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .card-img {
+            width: 70px;
+            height: 70px;
+            background: #f0f0f0;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            font-size: 32px;
+        }
+        .card-img img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .card-info {
+            flex: 1;
+        }
+        .card-title {
+            font-weight: bold;
+            font-size: 15px;
+            margin-bottom: 4px;
+        }
+        .card-price {
+            color: #4CAF50;
+            font-weight: bold;
+            font-size: 16px;
+            margin: 4px 0;
+        }
+        .stock-row {
+            display: flex;
+            gap: 12px;
+            font-size: 13px;
+            color: #555;
+            margin: 6px 0;
+        }
+        .card-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 16px;
+            margin-top: 6px;
+        }
+        .card-actions button {
+            background: none;
+            border: none;
+            font-size: 22px;
+            cursor: pointer;
+        }
+        /* фильтры */
+        .filter-group {
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #eee;
+            border-radius: 12px;
+            padding: 8px;
+            margin-bottom: 16px;
+            background: #fafafa;
+        }
+        .filter-checkbox {
+            display: flex;
+            align-items: center;
+            padding: 4px 0;
+            cursor: pointer;
+        }
+        .filter-checkbox input {
+            margin-right: 8px;
+            transform: scale(1.1);
+        }
+        .filter-checkbox span {
+            font-size: 14px;
+        }
+        .filter-actions {
+            display: flex;
+            gap: 8px;
+            margin: 12px 0;
+        }
+        .filter-actions button {
+            background: #e0e0e0;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            border: none;
+            cursor: pointer;
+        }
+        /* модалка */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+        }
+        .modal-content {
+            background: white;
+            width: 90%;
+            max-width: 400px;
+            border-radius: 24px;
+            padding: 20px;
+            max-height: 80%;
+            overflow-y: auto;
+        }
+        .close-modal {
+            float: right;
+            font-size: 24px;
+            cursor: pointer;
+        }
+        /* корзина */
+        .cart-item {
+            background: white;
+            border-radius: 16px;
+            margin-bottom: 12px;
+            padding: 12px;
+        }
+        .cart-quantity {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 8px;
+        }
+        .cart-quantity button {
+            font-size: 24px;
+            background: none;
+            border: none;
+            cursor: pointer;
+        }
+        .footer-total {
+            background: white;
+            padding: 12px;
+            border-radius: 16px;
+            margin-top: 16px;
+            text-align: center;
+            font-weight: bold;
+        }
+        /* общие кнопки */
+        .btn-green {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 40px;
+            font-size: 16px;
+            width: 100%;
+            margin-top: 10px;
+            cursor: pointer;
+        }
+        .btn-blue {
+            background: #2196F3;
+        }
+        .btn-orange {
+            background: #FF9800;
+        }
+        .empty {
+            text-align: center;
+            padding: 40px;
+            color: #888;
+        }
+        .upload-area {
+            background: white;
+            border: 2px dashed #ccc;
+            border-radius: 20px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .email-field {
+            background: white;
+            border-radius: 16px;
+            padding: 12px;
+            margin-bottom: 16px;
+        }
+        .email-field input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 24px;
+            font-size: 16px;
+            margin-top: 6px;
+        }
+        .button-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 16px;
+        }
+        .search-tip {
+            font-size: 12px;
+            color: #666;
+            margin-top: -8px;
+            margin-bottom: 12px;
+            padding-left: 12px;
+        }
+        .badge-link {
+            color: #2196F3;
+            font-weight: 500;
+            cursor: pointer;
+            text-decoration: underline;
+            margin-right: 12px;
+        }
+        .auth-section {
+            background: white;
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 20px;
+        }
+        .auth-section input {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 12px;
+            border: 1px solid #ccc;
+            border-radius: 24px;
+            font-size: 16px;
+        }
+        .warning {
+            font-size: 13px;
+            color: #856404;
+            background: #fff3cd;
+            padding: 8px;
+            border-radius: 12px;
+            margin-top: 8px;
+        }
+    </style>
+    <!-- библиотека XLSX для чтения Excel -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <script>
+        // ---------- Service Worker для офлайн-режима (кэширует приложение) ----------
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').then(reg => {
+                    console.log('Service Worker зарегистрирован');
+                }).catch(err => console.log('Ошибка SW:', err));
+            });
+        }
+    </script>
+</head>
+<body>
+
+<div class="tabs">
+    <div class="tab active" data-page="catalog"><span>📦</span>Каталог</div>
+    <div class="tab" data-page="cart"><span>🛒</span>Корзина</div>
+    <div class="tab" data-page="favorites"><span>❤️</span>Избранное</div>
+    <div class="tab" data-page="profile"><span>👤</span>Профиль</div>
+</div>
+
+<!-- Страница каталога -->
+<div id="catalog-page" class="page active-page">
+    <div class="search-bar">
+        <input type="text" id="searchInput" class="search-input" placeholder="Поиск по названию, штрихкоду, артикулу...">
+        <button id="uploadBtn" class="icon-btn" title="Загрузить Excel">📂</button>
+        <button id="filterBtn" class="icon-btn" title="Фильтры">🔍</button>
+    </div>
+    <div class="search-tip">💡 Поиск работает по названию, бренду, разделу, штрихкоду, артикулу</div>
+    <div id="filtersPanel" style="display: none; background: white; border-radius: 16px; padding: 12px; margin-bottom: 16px;">
+        <div><strong>Бренды (можно несколько)</strong></div>
+        <div id="brandsFilterMulti" class="filter-group"></div>
+        <div><strong>Разделы (уровень 2, можно несколько)</strong></div>
+        <div id="level2FilterMulti" class="filter-group"></div>
+        <div>
+            <label><input type="checkbox" id="stockOnly"> Только в наличии</label>
+            <label style="margin-left: 16px;"><input type="checkbox" id="orderOnly"> Только под заказ</label>
+        </div>
+        <div style="margin-top: 10px;">
+            <strong>Сортировка:</strong>
+            <select id="sortSelect">
+                <option value="name_asc">Название А–Я</option>
+                <option value="name_desc">Название Я–А</option>
+                <option value="price_asc">Цена ↑</option>
+                <option value="price_desc">Цена ↓</option>
+                <option value="stock_desc">Остатки (по убыванию)</option>
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button id="applyFiltersBtn">Применить</button>
+            <button id="resetFiltersBtn">Сбросить все</button>
+        </div>
+    </div>
+    <div id="catalogList"></div>
+</div>
+
+<!-- Страница корзины -->
+<div id="cart-page" class="page">
+    <div class="email-field">
+        <label>📧 Email для отправки заказа:</label>
+        <input type="email" id="orderEmail" placeholder="sokol12012@gmail.com" value="sokol12012@gmail.com">
+    </div>
+    <div id="cartList"></div>
+    <div id="cartTotal" class="footer-total"></div>
+    <div class="button-group">
+        <button id="downloadExcelBtn" class="btn-green">📥 Скачать заказ (Excel)</button>
+        <button id="sendEmailBtn" class="btn-blue">📧 Отправить заказ на почту</button>
+        <button id="copyOrderBtn" class="btn-orange">📋 Копировать таблицу</button>
+        <button id="clearCartBtn" style="background: #ddd;">Очистить корзину</button>
+    </div>
+</div>
+
+<!-- Страница избранного -->
+<div id="favorites-page" class="page">
+    <div id="favoritesList"></div>
+</div>
+
+<!-- Страница профиля -->
+<div id="profile-page" class="page">
+    <div class="upload-area">
+        <p>📂 Загрузите Excel-файл с прайс-листом</p>
+        <input type="file" id="excelFileInput" accept=".xlsx, .xls" style="display: none;">
+        <button id="uploadFileBtn" class="btn-green">Выбрать файл</button>
+    </div>
+
+    <div class="auth-section">
+        <h4>🌐 Автоматическая выгрузка с zooman.ru</h4>
+        <label>Логин:</label>
+        <input type="text" id="siteLogin" placeholder="Логин" value="НН0022955">
+        <label>Пароль:</label>
+        <input type="password" id="sitePassword" placeholder="Пароль" value="123456">
+        <button id="openExportPageBtn" class="btn-green">🌐 Открыть страницу экспорта</button>
+        <div class="warning">
+            ⚠️ Нажмите кнопку выше — откроется страница экспорта каталога.<br>
+            После авторизации скачайте Excel-файл и загрузите его через кнопку «Выбрать файл».
+        </div>
+    </div>
+
+    <div style="background: white; border-radius: 16px; padding: 16px;">
+        <h3>Заказник</h3>
+        <p>Версия 12.0 (полностью рабочая)</p>
+        <p>Товаров: <span id="statProducts">0</span></p>
+        <p>Брендов: <span id="statBrands">0</span></p>
+        <p>💾 Данные сохраняются в браузере. Приложение работает офлайн после загрузки каталога.</p>
+    </div>
+</div>
+
+<!-- Модалка деталей товара -->
+<div id="detailModal" class="modal">
+    <div class="modal-content">
+        <span class="close-modal">&times;</span>
+        <div id="detailContent"></div>
+        <button id="detailAddToCart" class="btn-green">Добавить в корзину</button>
+        <button id="detailOrder" class="btn-green" style="background: #FF9800;">Заказать (под заказ)</button>
+        <button id="detailFavorite" class="btn-green" style="background: #ddd; color: black;">❤️ В избранное</button>
+    </div>
+</div>
+
+<script>
+    // ---------- Глобальные переменные ----------
+    let products = [];          // все товары
+    let cart = [];             // { id, quantity }
+    let favorites = new Set(); // id товаров
+
+    let selectedBrands = [];
+    let selectedLevel2 = [];
+    let stockOnly = false;
+    let orderOnly = false;
+    let currentSort = 'name_asc';
+
+    let brandsList = [];
+    let level2List = [];
+
+    let searchTimeout = null;
+
+    // ---------- Загрузка / сохранение в localStorage ----------
+    function loadData() {
+        const savedProducts = localStorage.getItem('zakaznik_products');
+        if (savedProducts) {
+            try {
+                products = JSON.parse(savedProducts);
+            } catch(e) { products = []; }
+        }
+        const savedCart = localStorage.getItem('zakaznik_cart');
+        if (savedCart) cart = JSON.parse(savedCart);
+        const savedFav = localStorage.getItem('zakaznik_favorites');
+        if (savedFav) favorites = new Set(JSON.parse(savedFav));
+        const savedBrands = localStorage.getItem('zakaznik_selectedBrands');
+        if (savedBrands) selectedBrands = JSON.parse(savedBrands);
+        const savedLevel2 = localStorage.getItem('zakaznik_selectedLevel2');
+        if (savedLevel2) selectedLevel2 = JSON.parse(savedLevel2);
+        stockOnly = localStorage.getItem('zakaznik_stockOnly') === 'true';
+        orderOnly = localStorage.getItem('zakaznik_orderOnly') === 'true';
+        currentSort = localStorage.getItem('zakaznik_currentSort') || 'name_asc';
+        const email = localStorage.getItem('zakaznik_orderEmail') || 'sokol12012@gmail.com';
+        document.getElementById('orderEmail').value = email;
+        const login = localStorage.getItem('zakaznik_siteLogin') || 'НН0022955';
+        const pwd = localStorage.getItem('zakaznik_sitePassword') || '123456';
+        document.getElementById('siteLogin').value = login;
+        document.getElementById('sitePassword').value = pwd;
+        document.getElementById('stockOnly').checked = stockOnly;
+        document.getElementById('orderOnly').checked = orderOnly;
+        document.getElementById('sortSelect').value = currentSort;
+
+        if (!products.length) loadDemoProducts();
+        else updateUI();
+    }
+
+    function saveAll() {
+        localStorage.setItem('zakaznik_products', JSON.stringify(products));
+        localStorage.setItem('zakaznik_cart', JSON.stringify(cart));
+        localStorage.setItem('zakaznik_favorites', JSON.stringify([...favorites]));
+        localStorage.setItem('zakaznik_selectedBrands', JSON.stringify(selectedBrands));
+        localStorage.setItem('zakaznik_selectedLevel2', JSON.stringify(selectedLevel2));
+        localStorage.setItem('zakaznik_stockOnly', stockOnly);
+        localStorage.setItem('zakaznik_orderOnly', orderOnly);
+        localStorage.setItem('zakaznik_currentSort', currentSort);
+        localStorage.setItem('zakaznik_orderEmail', document.getElementById('orderEmail').value);
+        localStorage.setItem('zakaznik_siteLogin', document.getElementById('siteLogin').value);
+        localStorage.setItem('zakaznik_sitePassword', document.getElementById('sitePassword').value);
+    }
+
+    // ---------- Парсинг Excel ----------
+    function parseExcelAndLoad(file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+            if (!rows.length) { alert("Файл пуст"); return; }
+            const getVal = (row, possibleNames, def = '') => {
+                for (let name of possibleNames) {
+                    if (row[name] !== undefined && row[name] !== null && row[name] !== '') return row[name];
+                }
+                return def;
+            };
+            const mapped = rows.map((row, idx) => ({
+                id: idx,
+                name: getVal(row, ['Название', 'Наименование'], 'Без названия'),
+                image: getVal(row, ['Картинка', 'Фото'], ''),
+                price: parseFloat(String(getVal(row, ['Цена со скидкой', 'Цена'], 0)).replace(',', '.')) || 0,
+                barcode: String(getVal(row, ['Штрихкод', 'Баркод'], '')).split('|')[0].trim(),
+                sku: String(getVal(row, ['Артикул', 'Код'], '')),
+                brand: getVal(row, ['Бренд', 'Производитель'], ''),
+                pack_qty: parseInt(getVal(row, ['Количество товара в упаковке'], 0)) || 0,
+                manufacturer: getVal(row, ['Производитель'], ''),
+                prescription: getVal(row, ['Рецептурный препарат'], '') === 'Да',
+                level1: getVal(row, ['Раздел уровня 1'], ''),
+                level2: getVal(row, ['Раздел уровня 2'], ''),
+                level3: getVal(row, ['Раздел уровня 3'], ''),
+                level4: getVal(row, ['Раздел уровня 4'], ''),
+                level5: getVal(row, ['Раздел уровня 5'], ''),
+                stock: parseInt(getVal(row, ['Остатки Москва', 'Остаток'], 0)) || 0,
+                order_qty: parseInt(getVal(row, ['Заказ', 'Под заказ'], 0)) || 0,
+            }));
+            products = mapped;
+            saveAll();
+            updateUI();
+            alert(`✅ Загружено ${products.length} товаров`);
+        };
+        reader.onerror = () => alert('Ошибка чтения файла');
+        reader.readAsArrayBuffer(file);
+    }
+
+    // ---------- Обновление UI ----------
+    function updateUI() {
+        // обновляем списки фильтров
+        const uniqueBrands = [...new Set(products.map(p => p.brand).filter(b => b))].sort();
+        const uniqueLevel2 = [...new Set(products.map(p => p.level2).filter(l => l))].sort();
+        brandsList = uniqueBrands;
+        level2List = uniqueLevel2;
+        renderFilters();
+        renderCatalog();
+        renderFavorites();
+        document.getElementById('statProducts').innerText = products.length;
+        document.getElementById('statBrands').innerText = uniqueBrands.length;
+    }
+
+    function renderFilters() {
+        const brandsContainer = document.getElementById('brandsFilterMulti');
+        brandsContainer.innerHTML = brandsList.map(b => `
+            <label class="filter-checkbox">
+                <input type="checkbox" value="${escapeHtml(b)}" ${selectedBrands.includes(b) ? 'checked' : ''}>
+                <span>${escapeHtml(b)}</span>
+            </label>
+        `).join('');
+        const level2Container = document.getElementById('level2FilterMulti');
+        level2Container.innerHTML = level2List.map(l => `
+            <label class="filter-checkbox">
+                <input type="checkbox" value="${escapeHtml(l)}" ${selectedLevel2.includes(l) ? 'checked' : ''}>
+                <span>${escapeHtml(l)}</span>
+            </label>
+        `).join('');
+        document.getElementById('stockOnly').checked = stockOnly;
+        document.getElementById('orderOnly').checked = orderOnly;
+        document.getElementById('sortSelect').value = currentSort;
+    }
+
+    function getSelectedCheckboxValues(containerId) {
+        const container = document.getElementById(containerId);
+        const checkboxes = container.querySelectorAll('input[type="checkbox"]');
+        return Array.from(checkboxes).filter(cb => cb.checked).map(cb => cb.value);
+    }
+
+    function applyFilters() {
+        selectedBrands = getSelectedCheckboxValues('brandsFilterMulti');
+        selectedLevel2 = getSelectedCheckboxValues('level2FilterMulti');
+        stockOnly = document.getElementById('stockOnly').checked;
+        orderOnly = document.getElementById('orderOnly').checked;
+        currentSort = document.getElementById('sortSelect').value;
+        saveAll();
+        renderCatalog();
+    }
+
+    function resetFilters() {
+        selectedBrands = [];
+        selectedLevel2 = [];
+        stockOnly = false;
+        orderOnly = false;
+        currentSort = 'name_asc';
+        document.getElementById('stockOnly').checked = false;
+        document.getElementById('orderOnly').checked = false;
+        document.getElementById('sortSelect').value = 'name_asc';
+        renderFilters();
+        saveAll();
+        renderCatalog();
+    }
+
+    function productMatchesSearch(product, query) {
+        if (!query) return true;
+        const q = query.toLowerCase();
+        const fields = [product.name, product.barcode, product.sku, product.brand, product.manufacturer, product.level1, product.level2, product.level3];
+        return fields.some(f => f && f.toLowerCase().includes(q));
+    }
+
+    function renderCatalog() {
+        const searchQuery = document.getElementById('searchInput').value;
+        let filtered = products.filter(p => {
+            if (searchQuery && !productMatchesSearch(p, searchQuery)) return false;
+            if (selectedBrands.length && !selectedBrands.includes(p.brand)) return false;
+            if (selectedLevel2.length && !selectedLevel2.includes(p.level2)) return false;
+            if (stockOnly && p.stock <= 0) return false;
+            if (orderOnly && (p.order_qty <= 0 || p.stock > 0)) return false;
+            return true;
+        });
+        // сортировка
+        if (currentSort === 'price_asc') filtered.sort((a,b) => a.price - b.price);
+        else if (currentSort === 'price_desc') filtered.sort((a,b) => b.price - a.price);
+        else if (currentSort === 'stock_desc') filtered.sort((a,b) => b.stock - a.stock);
+        else if (currentSort === 'name_desc') filtered.sort((a,b) => b.name.localeCompare(a.name));
+        else filtered.sort((a,b) => a.name.localeCompare(b.name));
+
+        const container = document.getElementById('catalogList');
+        if (!filtered.length) {
+            container.innerHTML = '<div class="empty">Нет товаров</div>';
+            return;
+        }
+        container.innerHTML = filtered.map(p => {
+            const imgUrl = p.image && p.image.startsWith('http') ? p.image : '';
+            return `
+            <div class="card" data-id="${p.id}">
+                <div class="card-img">
+                    ${imgUrl ? `<img src="${imgUrl}" onerror="this.style.display='none'; this.parentElement.innerHTML='📷'">` : '📷'}
+                </div>
+                <div class="card-info">
+                    <div class="card-title">${escapeHtml(p.name)}</div>
+                    <div class="card-price">${p.price} ₽</div>
+                    <div class="stock-row">
+                        <span>✅ В наличии: ${p.stock}</span>
+                        ${p.order_qty > 0 ? `<span>📦 Под заказ: ${p.order_qty}</span>` : ''}
+                    </div>
+                    <div class="card-actions">
+                        <button class="add-to-cart" data-id="${p.id}">🛒</button>
+                        <button class="toggle-fav" data-id="${p.id}">${favorites.has(p.id) ? '❤️' : '🤍'}</button>
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
+        // обработчики для кнопок внутри карточек
+        document.querySelectorAll('.add-to-cart').forEach(btn => {
+            btn.removeEventListener('click', addToCartHandler);
+            btn.addEventListener('click', addToCartHandler);
+        });
+        document.querySelectorAll('.toggle-fav').forEach(btn => {
+            btn.removeEventListener('click', toggleFavHandler);
+            btn.addEventListener('click', toggleFavHandler);
+        });
+        document.querySelectorAll('.card').forEach(card => {
+            card.removeEventListener('click', cardClickHandler);
+            card.addEventListener('click', cardClickHandler);
+        });
+    }
+
+    async function addToCartHandler(e) {
+        e.stopPropagation();
+        const id = parseInt(e.currentTarget.dataset.id);
+        addToCartById(id, 1);
+    }
+    async function toggleFavHandler(e) {
+        e.stopPropagation();
+        const id = parseInt(e.currentTarget.dataset.id);
+        toggleFavorite(id);
+        renderCatalog();
+        renderFavorites();
+    }
+    function cardClickHandler(e) {
+        if (e.target.tagName === 'BUTTON') return;
+        const id = parseInt(e.currentTarget.dataset.id);
+        showDetail(id);
+    }
+
+    function addToCartById(id, qty) {
+        const existing = cart.find(i => i.id === id);
+        if (existing) existing.quantity += qty;
+        else cart.push({ id, quantity: qty });
+        saveAll();
+        renderCart();
+    }
+
+    function toggleFavorite(id) {
+        if (favorites.has(id)) favorites.delete(id);
+        else favorites.add(id);
+        saveAll();
+        renderFavorites();
+        renderCatalog();
+    }
+
+    function renderCart() {
+        const container = document.getElementById('cartList');
+        if (!cart.length) {
+            container.innerHTML = '<div class="empty">Корзина пуста</div>';
+            document.getElementById('cartTotal').innerHTML = '';
+            return;
+        }
+        let total = 0;
+        const itemsHtml = cart.map(c => {
+            const prod = products.find(p => p.id === c.id);
+            if (!prod) return '';
+            const sum = prod.price * c.quantity;
+            total += sum;
+            return `
+            <div class="cart-item">
+                <div><strong>${escapeHtml(prod.name)}</strong></div>
+                <div>${prod.price} ₽ × ${c.quantity} = ${sum} ₽</div>
+                <div class="cart-quantity">
+                    <button class="cart-dec" data-id="${c.id}">−</button>
+                    <span>${c.quantity}</span>
+                    <button class="cart-inc" data-id="${c.id}">+</button>
+                    <button class="cart-remove" data-id="${c.id}">🗑️</button>
+                </div>
+            </div>`;
+        }).join('');
+        container.innerHTML = itemsHtml;
+        document.getElementById('cartTotal').innerHTML = `<strong>Итого: ${total.toFixed(2)} ₽</strong>`;
+        document.querySelectorAll('.cart-dec').forEach(btn => btn.addEventListener('click', () => changeQuantity(parseInt(btn.dataset.id), -1)));
+        document.querySelectorAll('.cart-inc').forEach(btn => btn.addEventListener('click', () => changeQuantity(parseInt(btn.dataset.id), 1)));
+        document.querySelectorAll('.cart-remove').forEach(btn => btn.addEventListener('click', () => removeFromCart(parseInt(btn.dataset.id))));
+    }
+
+    function changeQuantity(id, delta) {
+        const idx = cart.findIndex(i => i.id === id);
+        if (idx !== -1) {
+            cart[idx].quantity += delta;
+            if (cart[idx].quantity <= 0) cart.splice(idx, 1);
+            saveAll();
+            renderCart();
+        }
+    }
+
+    function removeFromCart(id) {
+        cart = cart.filter(i => i.id !== id);
+        saveAll();
+        renderCart();
+    }
+
+    function renderFavorites() {
+        const favProducts = products.filter(p => favorites.has(p.id));
+        const container = document.getElementById('favoritesList');
+        if (!favProducts.length) {
+            container.innerHTML = '<div class="empty">Нет избранных товаров</div>';
+            return;
+        }
+        container.innerHTML = favProducts.map(p => {
+            const imgUrl = p.image && p.image.startsWith('http') ? p.image : '';
+            return `
+            <div class="card" data-id="${p.id}">
+                <div class="card-img">
+                    ${imgUrl ? `<img src="${imgUrl}" onerror="this.style.display='none'; this.parentElement.innerHTML='📷'">` : '📷'}
+                </div>
+                <div class="card-info">
+                    <div class="card-title">${escapeHtml(p.name)}</div>
+                    <div class="card-price">${p.price} ₽</div>
+                    <div class="card-actions">
+                        <button class="fav-add-to-cart" data-id="${p.id}">🛒</button>
+                        <button class="fav-remove" data-id="${p.id}">❤️ Удалить</button>
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
+        document.querySelectorAll('.fav-add-to-cart').forEach(btn => {
+            btn.removeEventListener('click', favAddToCartHandler);
+            btn.addEventListener('click', favAddToCartHandler);
+        });
+        document.querySelectorAll('.fav-remove').forEach(btn => {
+            btn.removeEventListener('click', favRemoveHandler);
+            btn.addEventListener('click', favRemoveHandler);
+        });
+        document.querySelectorAll('.card').forEach(card => {
+            card.removeEventListener('click', favCardClickHandler);
+            card.addEventListener('click', favCardClickHandler);
+        });
+    }
+    function favAddToCartHandler(e) { e.stopPropagation(); addToCartById(parseInt(e.currentTarget.dataset.id), 1); }
+    function favRemoveHandler(e) { e.stopPropagation(); toggleFavorite(parseInt(e.currentTarget.dataset.id)); renderFavorites(); renderCatalog(); }
+    function favCardClickHandler(e) { if (e.target.tagName === 'BUTTON') return; showDetail(parseInt(e.currentTarget.dataset.id)); }
+
+    function showDetail(id) {
+        const prod = products.find(p => p.id === id);
+        if (!prod) return;
+        const modal = document.getElementById('detailModal');
+        const imgUrl = prod.image && prod.image.startsWith('http') ? prod.image : '';
+        document.getElementById('detailContent').innerHTML = `
+            <div style="text-align:center; margin-bottom:16px;">
+                ${imgUrl ? `<img src="${imgUrl}" style="max-width:100%; max-height:150px; border-radius:12px;" onerror="this.style.display='none'; this.parentElement.innerHTML='📷'">` : '<div style="font-size:60px;">📷</div>'}
+            </div>
+            <div><strong>${escapeHtml(prod.name)}</strong></div>
+            <div style="font-size:20px;color:#4CAF50;">${prod.price} ₽</div>
+            <div>Остатки: ${prod.stock}</div>
+            <div>Под заказ: ${prod.order_qty}</div>
+            <div><span class="badge-link" data-type="brand" data-value="${escapeHtml(prod.brand)}">🏷️ Бренд: ${escapeHtml(prod.brand)}</span></div>
+            <div><span class="badge-link" data-type="category" data-value="${escapeHtml(prod.level2)}">📂 Категория: ${escapeHtml(prod.level2)}</span></div>
+            <div>Артикул: ${prod.sku}</div>
+            <div>Штрихкод: ${prod.barcode}</div>
+            <div>Производитель: ${prod.manufacturer}</div>
+            <div>В упаковке: ${prod.pack_qty} шт.</div>
+            <div>Рецептурный: ${prod.prescription ? 'Да' : 'Нет'}</div>
+            <div>Разделы: ${prod.level1} → ${prod.level2} → ${prod.level3}</div>
+        `;
+        modal.style.display = 'flex';
+        document.getElementById('detailAddToCart').onclick = () => { addToCartById(id, 1); modal.style.display = 'none'; };
+        document.getElementById('detailOrder').onclick = () => alert(prod.order_qty ? `Доступно под заказ: ${prod.order_qty}` : 'Недоступен');
+        document.getElementById('detailFavorite').onclick = () => { toggleFavorite(id); modal.style.display = 'none'; renderCatalog(); renderFavorites(); };
+        document.getElementById('detailFavorite').innerText = favorites.has(id) ? '❤️ Удалить из избранного' : '🤍 В избранное';
+        document.querySelectorAll('.badge-link').forEach(link => {
+            link.removeEventListener('click', badgeClickHandler);
+            link.addEventListener('click', badgeClickHandler);
+        });
+    }
+    function badgeClickHandler(e) {
+        const type = e.currentTarget.dataset.type;
+        const value = e.currentTarget.dataset.value;
+        if (value && value !== '') {
+            if (type === 'brand') { selectedBrands = [value]; selectedLevel2 = []; }
+            else { selectedBrands = []; selectedLevel2 = [value]; }
+            stockOnly = false; orderOnly = false; currentSort = 'name_asc';
+            renderFilters();
+            saveAll();
+            renderCatalog();
+            document.querySelector('.tab[data-page="catalog"]').click();
+            document.getElementById('detailModal').style.display = 'none';
+        }
+    }
+
+    // ----- Экспорт заказа -----
+    function getOrderData() {
+        if (!cart.length) return null;
+        const data = [['Штрихкод', 'Артикул', 'Наименование', 'Цена', 'Кол-во', 'Сумма']];
+        let total = 0;
+        for (const c of cart) {
+            const prod = products.find(p => p.id === c.id);
+            if (!prod) continue;
+            const sum = prod.price * c.quantity;
+            total += sum;
+            data.push([prod.barcode, prod.sku, prod.name, prod.price, c.quantity, sum]);
+        }
+        data.push(['', '', '', '', 'ИТОГО:', total]);
+        return data;
+    }
+    function downloadExcel() {
+        const orderData = getOrderData();
+        if (!orderData) { alert('Корзина пуста'); return; }
+        const ws = XLSX.utils.aoa_to_sheet(orderData);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Заказ');
+        XLSX.writeFile(wb, `Заказ_${new Date().toISOString().slice(0,19).replace(/:/g, '-')}.xlsx`);
+    }
+    function copyTable() {
+        const orderData = getOrderData();
+        if (!orderData) { alert('Корзина пуста'); return; }
+        const lines = orderData.map(row => row.join('\t')).join('\n');
+        navigator.clipboard.writeText(lines).then(() => alert('Таблица скопирована')).catch(() => alert('Не удалось скопировать'));
+    }
+    function sendEmailWithExcel() {
+        const orderData = getOrderData();
+        if (!orderData) { alert('Корзина пуста'); return; }
+        let email = document.getElementById('orderEmail').value.trim();
+        if (!email) email = 'sokol12012@gmail.com';
+        const subject = encodeURIComponent('Заказ из приложения Заказник');
+        const body = encodeURIComponent('Во вложении файл с заказом. Пожалуйста, скачайте и прикрепите его к этому письму.');
+        window.location.href = `mailto:${email}?subject=${subject}&body=${body}`;
+        setTimeout(() => { if (confirm('Сейчас будет скачан файл заказа. Прикрепите его к письму.')) downloadExcel(); }, 500);
+    }
+
+    // ---------- Открытие страницы экспорта с сайта ----------
+    function openExportPage() {
+        const login = document.getElementById('siteLogin').value.trim();
+        const password = document.getElementById('sitePassword').value.trim();
+        if (!login || !password) { alert('Введите логин и пароль'); return; }
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = 'https://zooman.ru/personal/export-catalog/';
+        form.target = '_blank';
+        const loginInput = document.createElement('input');
+        loginInput.type = 'hidden';
+        loginInput.name = 'USER_LOGIN';
+        loginInput.value = login;
+        const passwordInput = document.createElement('input');
+        passwordInput.type = 'hidden';
+        passwordInput.name = 'USER_PASSWORD';
+        passwordInput.value = password;
+        form.appendChild(loginInput);
+        form.appendChild(passwordInput);
+        document.body.appendChild(form);
+        form.submit();
+        document.body.removeChild(form);
+        setTimeout(() => alert('Если страница не открылась, проверьте логин/пароль.\nПосле авторизации скачайте Excel и загрузите в приложение.'), 2000);
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[m] || m));
+    }
+
+    function loadDemoProducts() {
+        products = [
+            { id:1, name:'Армавир АСД-2 100мл', image:'https://zooman.ru/upload/iblock/eda/mzlskxzydmksm9fq35vtexo42xtxz1jj.jpeg', price:290, barcode:'4605894002114', sku:'000045', brand:'АСД-Армавир', pack_qty:50, manufacturer:'Армавирская биофабрика', prescription:false, level1:'Ветпрепараты', level2:'Для грызунов', level3:'Иммуномодуляторы', level4:'', level5:'', stock:125, order_qty:0 },
+            { id:2, name:'Барс 100мл спрей', image:'https://zooman.ru/upload/iblock/fae/nwg0t9bku3nki9qoen6ge8ygx39mhsio.jpg', price:406.6, barcode:'4603586008079', sku:'AB1117', brand:'Барс', pack_qty:18, manufacturer:'Агроветзащита', prescription:false, level1:'Ветпрепараты', level2:'Для грызунов', level3:'Противопаразитарные', level4:'', level5:'', stock:12, order_qty:0 },
+            { id:3, name:'Азитронит Солютаб 200 мг, 5 таб.', image:'https://zooman.ru/upload/iblock/98a/7y6fii7z2rlf80kuc3s627j672h1sdvr.jpg', price:456, barcode:'4620767195335', sku:'4620767195335', brand:'Nita-Farm', pack_qty:60, manufacturer:'Нита-Фарм', prescription:true, level1:'Ветпрепараты', level2:'Для кошек', level3:'Антибиотики', level4:'', level5:'', stock:79, order_qty:0 },
+        ];
+        saveAll();
+        updateUI();
+    }
+
+    // ---------- Инициализация ----------
+    window.onload = () => {
+        loadData();
+
+        // Переключение вкладок
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                const page = tab.dataset.page;
+                document.querySelectorAll('.page').forEach(p => p.classList.remove('active-page'));
+                document.getElementById(`${page}-page`).classList.add('active-page');
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                if (page === 'cart') renderCart();
+                if (page === 'favorites') renderFavorites();
+                if (page === 'profile') {
+                    document.getElementById('statProducts').innerText = products.length;
+                    document.getElementById('statBrands').innerText = new Set(products.map(p=>p.brand)).size;
+                }
+            });
+        });
+
+        // Обработчики кнопок
+        document.getElementById('filterBtn').addEventListener('click', () => {
+            const panel = document.getElementById('filtersPanel');
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        });
+        document.getElementById('applyFiltersBtn').addEventListener('click', applyFilters);
+        document.getElementById('resetFiltersBtn').addEventListener('click', resetFilters);
+        document.getElementById('uploadBtn').addEventListener('click', () => document.getElementById('excelFileInput').click());
+        document.getElementById('uploadFileBtn').addEventListener('click', () => document.getElementById('excelFileInput').click());
+        document.getElementById('excelFileInput').addEventListener('change', e => { if (e.target.files.length) parseExcelAndLoad(e.target.files[0]); });
+        document.getElementById('downloadExcelBtn').addEventListener('click', downloadExcel);
+        document.getElementById('copyOrderBtn').addEventListener('click', copyTable);
+        document.getElementById('sendEmailBtn').addEventListener('click', sendEmailWithExcel);
+        document.getElementById('clearCartBtn').addEventListener('click', () => { cart = []; saveAll(); renderCart(); });
+        document.querySelector('.close-modal').addEventListener('click', () => document.getElementById('detailModal').style.display = 'none');
+        window.addEventListener('click', e => { if (e.target === document.getElementById('detailModal')) document.getElementById('detailModal').style.display = 'none'; });
+        document.getElementById('searchInput').addEventListener('input', () => {
+            if (searchTimeout) clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => renderCatalog(), 300);
+        });
+        document.getElementById('orderEmail').addEventListener('change', () => saveAll());
+        document.getElementById('siteLogin').addEventListener('change', () => saveAll());
+        document.getElementById('sitePassword').addEventListener('change', () => saveAll());
+        document.getElementById('openExportPageBtn').addEventListener('click', openExportPage);
+    };
+</script>
+</body>
+</html>
